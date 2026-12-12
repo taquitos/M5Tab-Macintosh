@@ -892,7 +892,38 @@ void REGPARAM2 fram24_bput(uaecptr addr, uae_u32 b)
 
 uae_u8 *REGPARAM2 default_xlate (uaecptr a)
 {
-    write_log("Your Mac program just did something terribly stupid\n");
+    const uaecptr cur_pc = m68k_getpc();
+    write_log("Your Mac program just did something terribly stupid: xlate addr=0x%08x pc=0x%08x sr=0x%04x\n",
+              (unsigned)a, (unsigned)cur_pc, (unsigned)regs.sr);
+    write_log("  D0=%08x D1=%08x D2=%08x D3=%08x D4=%08x D5=%08x D6=%08x D7=%08x\n",
+              (unsigned)m68k_dreg(regs, 0), (unsigned)m68k_dreg(regs, 1),
+              (unsigned)m68k_dreg(regs, 2), (unsigned)m68k_dreg(regs, 3),
+              (unsigned)m68k_dreg(regs, 4), (unsigned)m68k_dreg(regs, 5),
+              (unsigned)m68k_dreg(regs, 6), (unsigned)m68k_dreg(regs, 7));
+    write_log("  A0=%08x A1=%08x A2=%08x A3=%08x A4=%08x A5=%08x A6=%08x A7=%08x\n",
+              (unsigned)m68k_areg(regs, 0), (unsigned)m68k_areg(regs, 1),
+              (unsigned)m68k_areg(regs, 2), (unsigned)m68k_areg(regs, 3),
+              (unsigned)m68k_areg(regs, 4), (unsigned)m68k_areg(regs, 5),
+              (unsigned)m68k_areg(regs, 6), (unsigned)m68k_areg(regs, 7));
+    if (cur_pc >= 32 && cur_pc + 16 < RAMSize) {
+        write_log("  CODE@pc-32:");
+        for (int i = -32; i < 16; i += 2) {
+            write_log(" %04x", (unsigned)get_word(cur_pc + i));
+        }
+        write_log("\n");
+    }
+    const uaecptr sp = m68k_areg(regs, 7);
+    if (sp < RAMSize - 32) {
+        write_log("  STACK@A7:");
+        for (int i = 0; i < 32; i += 4) {
+            write_log(" %08x", (unsigned)get_long(sp + i));
+        }
+        write_log("\n");
+    }
+#ifdef ARDUINO
+    Serial.flush();
+    delay(50);
+#endif
     return NULL;
 }
 
