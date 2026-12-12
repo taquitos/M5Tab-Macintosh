@@ -1268,6 +1268,14 @@ static void processLegacyCommand(char *command)
         protocolReply("@B2 %s\n", response + 4);
         return;
     }
+    if (strcmp(command, "BMOVE STATS") == 0) {
+        extern uint64_t native_bmove_calls;
+        extern uint64_t native_bmove_data_calls;
+        protocolReply("@B2 OK BMOVE STATS bmove=%llu bmovedata=%llu\n",
+                      (unsigned long long)native_bmove_calls,
+                      (unsigned long long)native_bmove_data_calls);
+        return;
+    }
     if (strcmp(command, "CACHE STATS") == 0) {
         SysBlockCacheInfo info = {};
         Sys_get_block_cache_info(&info);
