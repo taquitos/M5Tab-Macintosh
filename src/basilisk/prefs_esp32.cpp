@@ -76,12 +76,28 @@ void LoadPrefs(const char *vmdir)
     PrefsReplaceBool("powermgr", power_manager);
     Serial.printf("[PREFS] Power Manager: %s\n", power_manager ? "enabled" : "disabled");
 
-    // Get CD-ROM path from Boot GUI selection
+    // Get CD-ROM paths from Boot GUI selection (up to two simultaneous drives)
+    while (PrefsFindString("cdrom", 0) != NULL) {
+        PrefsRemoveItem("cdrom", 0);
+    }
     const char* cdrom_path = BootGUI_GetCDROMPath();
-    if (cdrom_path && strlen(cdrom_path) > 0) {
+    const char* cdrom2_path = BootGUI_GetCDROM2Path();
+    bool has_cd1 = cdrom_path && cdrom_path[0] != '\0';
+    bool has_cd2 = cdrom2_path && cdrom2_path[0] != '\0';
+    if (has_cd1 && has_cd2 && strcmp(cdrom_path, cdrom2_path) == 0) {
+        Serial.printf("[PREFS] CD-ROM 2 matches CD-ROM 1 (%s); ignoring duplicate\n", cdrom2_path);
+        has_cd2 = false;
+    }
+    if (has_cd1 || has_cd2) {
         PrefsReplaceBool("nocdrom", false);
-        PrefsReplaceString("cdrom", cdrom_path);
-        Serial.printf("[PREFS] CD-ROM: %s\n", cdrom_path);
+        if (has_cd1) {
+            PrefsAddString("cdrom", cdrom_path);
+            Serial.printf("[PREFS] CD-ROM 1: %s\n", cdrom_path);
+        }
+        if (has_cd2) {
+            PrefsAddString("cdrom", cdrom2_path);
+            Serial.printf("[PREFS] CD-ROM 2: %s\n", cdrom2_path);
+        }
     } else {
         PrefsReplaceBool("nocdrom", true);
         Serial.println("[PREFS] CD-ROM: None");
@@ -144,7 +160,7 @@ void LoadPrefs(const char *vmdir)
     // with no disk would leave the Mac stuck at the question-mark.
     PrefsReplaceInt32("bootdrive", 0);
     PrefsReplaceInt32("bootdriver", 0);
-    if (BootGUI_GetBootFromCD() && cdrom_path && strlen(cdrom_path) > 0) {
+    if (BootGUI_GetBootFromCD() && (has_cd1 || has_cd2)) {
         // CDROMRefNum from src/basilisk/cdrom.cpp.
         PrefsReplaceInt32("bootdriver", -62);
         Serial.println("[PREFS] Boot order: CD-ROM (forced via Boot-from-CD)");

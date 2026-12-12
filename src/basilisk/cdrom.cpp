@@ -481,7 +481,7 @@ uint16 InsertNewDriverUnit(uint32 handle) {
 
 	// Write in our new entry
 	uint16 unitNum = newUnitEntryCount - 1;
-	uint32 unitEntryAddr = unitTableAddr + 4 * unitNum;
+	uint32 unitEntryAddr = newUnitTableAddr + 4 * unitNum;
 	WriteMacInt32(unitEntryAddr, handle);
 	uint16 refNum = ~unitNum;
 
@@ -1176,10 +1176,12 @@ int16 CDROMStatus(uint32 pb, uint32 dce)
 						//
 						// We'll use our drive num as a SCSI ID for display purposes
 						WriteMacInt16(pb + csParam + 4, (info->num & 0x1f) << 11);
+						WriteMacInt16(pb + csParam + 6, info->driver_reference_number);
 					}
-					else
+					else {
 						WriteMacInt16(pb + csParam + 4, 0);
-					WriteMacInt16(pb + csParam + 6, info->driver_reference_number);
+						WriteMacInt16(pb + csParam + 6, CDROMRefNum);
+					}
 					break;
 				case FOURCC('w','i','d','e'):	// 64-bit access supported?
 					WriteMacInt16(pb + csParam + 4, 0);

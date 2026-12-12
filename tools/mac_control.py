@@ -31,13 +31,13 @@ DEFAULT_TIMEOUT = 120.0
 SCREENSHOT_BATCH_SIZE = 4
 SCREENSHOT_READ_SIZE = 768
 MAX_PROTOCOL_LINE = 4096
-BOOT_STRING_SETTINGS = {"disk": 255, "cdrom": 255, "extfs": 255, "wifi_ssid": 32, "wifi_pass": 63}
+BOOT_STRING_SETTINGS = {"disk": 255, "cdrom": 255, "cdrom2": 255, "extfs": 255, "wifi_ssid": 32, "wifi_pass": 63}
 BOOT_BOOL_SETTINGS = {"skip_gui", "wifi_auto", "audio", "boot_from_cd", "power_manager", "wifi_password_set"}
 BOOT_INT_SETTINGS = {"ramsize": (8, 16, 20, 24), "rotation": (0, 180)}
 BOOT_READ_SETTINGS = tuple(k for k in BOOT_STRING_SETTINGS if k != "wifi_pass") + ("ramsize", "rotation", "skip_gui", "wifi_auto", "audio", "boot_from_cd", "power_manager", "wifi_password_set")
 BOOT_WRITE_SETTINGS = tuple(BOOT_STRING_SETTINGS) + tuple(BOOT_INT_SETTINGS) + ("skip_gui", "wifi_auto", "audio", "boot_from_cd", "power_manager")
 # Settings that older firmware does not have; boot_get() leaves them out there.
-BOOT_OPTIONAL_SETTINGS = {"power_manager"}
+BOOT_OPTIONAL_SETTINGS = {"cdrom2", "power_manager"}
 MONO_RGB_LOOKUP = tuple(
     b"".join(
         b"\xff\xff\xff" if value & (0x80 >> bit) else b"\x00\x00\x00"
@@ -1264,7 +1264,7 @@ MCP_TOOLS += [
      "inputSchema": {"type": "object", "properties": {"kind": {"type": "string", "enum": ["disk", "cdrom", "extfs"]}}, "required": ["kind"], "additionalProperties": False}},
     {"name": "mac_touch", "description": "Touch the preboot screens (before the emulator starts) at screenshot coordinates: tap, down, move, or up.",
      "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["tap", "down", "move", "up"]}, "x": {"type": "integer"}, "y": {"type": "integer"}, "hold_ms": {"type": "integer", "minimum": 0, "maximum": 5000}}, "required": ["action"], "additionalProperties": False}},
-    {"name": "mac_boot_hit", "description": "Locate a named control on the current preboot screen (settings: disk, cdrom, extfs, ram4..ram16, sound, bootcd, rotate, wifi, usb, start; wifi: networks, password, scan, back, join; keyboard: key:<c>, shift, delete, space, ok, cancel; usb: done).",
+    {"name": "mac_boot_hit", "description": "Locate a named control on the current preboot screen (settings: disk, cdrom, cdrom2, extfs, ram4..ram16, sound, bootcd, rotate, wifi, usb, start; wifi: networks, password, scan, back, join; keyboard: key:<c>, shift, delete, space, ok, cancel; usb: done).",
      "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"], "additionalProperties": False}},
     {"name": "mac_panel_verify", "description": "Check that the physical panel matches the frame it should show, pixel-doubled (guest Mac or preboot screen).",
      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},

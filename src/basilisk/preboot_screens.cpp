@@ -98,6 +98,66 @@ static const char *displayName(const std::string &path)
     return slash && slash[1] ? slash + 1 : s;
 }
 
+/* Middle-ellipsis fit for narrow media columns so multi-disc names like
+ * "Encarta 98 Disc 1.toast" and "...Disc 2.toast" stay distinguishable. */
+static void fitMiddle(const char *s, int max_width, char *out, size_t capacity)
+{
+    if (!out || capacity == 0) return;
+    out[0] = 0;
+    if (!s) return;
+    const size_t n = strlen(s);
+    if (n < capacity && TextWidth(s) <= max_width) {
+        memcpy(out, s, n + 1);
+        return;
+    }
+    const int ellipsis = TextWidth("...");
+    if (ellipsis >= max_width || capacity <= 4) {
+        FitText(s, max_width, out, capacity);
+        return;
+    }
+    const int budget = max_width - ellipsis;
+    size_t head = 0, tail = 0;
+    int head_w = 0, tail_w = 0;
+    char ch[2] = {0, 0};
+    while (head + tail < n && head + tail + 4 < capacity) {
+        bool progressed = false;
+        if (head_w <= tail_w) {
+            ch[0] = s[head];
+            const int adv = TextWidth(ch);
+            if (head_w + tail_w + adv <= budget) {
+                head_w += adv;
+                ++head;
+                progressed = true;
+            }
+        }
+        if (!progressed && head + tail < n && head + tail + 4 < capacity) {
+            ch[0] = s[n - 1 - tail];
+            const int adv = TextWidth(ch);
+            if (head_w + tail_w + adv <= budget) {
+                tail_w += adv;
+                ++tail;
+                progressed = true;
+            }
+        }
+        if (!progressed && head_w > tail_w && head + tail < n && head + tail + 4 < capacity) {
+            ch[0] = s[head];
+            const int adv = TextWidth(ch);
+            if (head_w + tail_w + adv <= budget) {
+                head_w += adv;
+                ++head;
+                progressed = true;
+            }
+        }
+        if (!progressed) break;
+    }
+    while (head > 0 && s[head - 1] == ' ') --head;
+    while (tail > 0 && s[n - tail] == ' ') --tail;
+    memcpy(out, s, head);
+    memcpy(out + head, "...", 3);
+    memcpy(out + head + 3, s + (n - tail), tail);
+    out[head + 3 + tail] = 0;
+}
+
 /* ---- Lists ------------------------------------------------------------- */
 
 ListGeometry ListAt(const Rect &frame)
@@ -170,11 +230,12 @@ SettingsLayout LayoutSettings(int width, int height, bool usb_available)
     const Rect c = WindowContent(L.window);
     const int left = c.x + kMargin, usable = c.w - 2 * kMargin;
     const int rows = 4 + (height > 360 ? (height - 360) / kRowHeight : 0);
-    const int column_w = (usable - 2 * kMargin) / 3;
+    const int col_gap = 8;
+    const int column_w = (usable - (kMediaColumnCount - 1) * col_gap) / kMediaColumnCount;
 
     int y = c.y + 8;
-    for (int i = 0; i < 3; ++i) {
-        const int x = left + i * (column_w + kMargin);
+    for (int i = 0; i < kMediaColumnCount; ++i) {
+        const int x = left + i * (column_w + col_gap);
         L.column_label[i] = {x, y, column_w, 16};
         L.lists[i] = ListAt({x, y + 18, column_w, rows * kRowHeight + 2});
         L.controls[kDiskList + i] = L.lists[i].frame;
@@ -211,7 +272,7 @@ void PaintSettings(const SettingsLayout &L, const SettingsView &v)
     backdrop(v.clock);
     Window(L.window, "Startup Settings");
 
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kMediaColumnCount; ++i) {
         const MediaColumn &col = v.columns[i];
         TextIn(L.column_label[i], col.title, kBlack);
         const int count = (int)col.paths->size() + (col.include_none ? 1 : 0);
@@ -224,7 +285,10 @@ void PaintSettings(const SettingsLayout &L, const SettingsView &v)
             }
             const std::string &path = (*col.paths)[row - (col.include_none ? 1 : 0)];
             DrawIcon(col.icon, r.x + 3, r.y + 3, selected);
-            TextIn({r.x + 22, r.y, r.w - 26, r.h}, displayName(path), fg);
+            const Rect text_r = {r.x + 22, r.y, r.w - 26, r.h};
+            char label[96];
+            fitMiddle(displayName(path), text_r.w, label, sizeof(label));
+            TextIn(text_r, label, fg);
         });
     }
 

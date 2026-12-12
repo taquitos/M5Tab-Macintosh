@@ -65,6 +65,13 @@ class BootControlTests(unittest.TestCase):
         self.assertEqual(self.client.boot_get('disk'), value)
         self.client.boot_set('cdrom', '')
         self.assertEqual(self.client.request.call_args.args[0], 'BOOT SET cdrom -')
+        self.client.boot_set('cdrom2', '/Encarta 98 Disc 2.toast')
+        self.assertEqual(self.client.request.call_args.args[0],
+                         'BOOT SET cdrom2 ' + '/Encarta 98 Disc 2.toast'.encode().hex())
+        self.client.request.return_value = '@B2 OK BOOT VALUE cdrom2 ' + '/Encarta 98 Disc 2.toast'.encode().hex()
+        self.assertEqual(self.client.boot_get('cdrom2'), '/Encarta 98 Disc 2.toast')
+        self.client.boot_set('cdrom2', '')
+        self.assertEqual(self.client.request.call_args.args[0], 'BOOT SET cdrom2 -')
 
     def test_settings_validate_before_writing(self):
         for key, value in [('ramsize', '8junk'), ('ramsize', 32), ('ramsize', 12), ('rotation', 90),

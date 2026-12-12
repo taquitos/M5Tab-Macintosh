@@ -68,8 +68,9 @@ int main()
     const int W = UI::Width(), H = UI::Height();
 
     std::vector<std::string> disks = {"/Macintosh7.dsk", "/Macintosh8.dsk"};
-    std::vector<std::string> cds = {"/System753.iso", "/A very long CD-ROM image name.iso",
-                                    "/Utilities.iso", "/Games.iso", "/Extra.iso"};
+    std::vector<std::string> cds = {"/Encarta 98 Disc 1.toast", "/Encarta 98 Disc 2.toast",
+                                    "/A very long CD-ROM image name.iso",
+                                    "/Utilities.iso", "/Games.iso"};
     std::vector<std::string> folders = {"/Shared"};
 
     for (bool flip : {true, false}) {
@@ -87,8 +88,9 @@ int main()
         SettingsView sv = {};
         sv.clock = "11:40 PM";
         sv.columns[0] = {"Hard Disk:", &disks, false, 1, 0, 0, UI::kIconHardDisk};
-        sv.columns[1] = {"CD-ROM:", &cds, true, 0, 0, 0, UI::kIconCD};
-        sv.columns[2] = {"Shared Folder:", &folders, true, 1, 0, 0, UI::kIconFolder};
+        sv.columns[1] = {"CD-ROM 1:", &cds, true, 1, 0, 0, UI::kIconCD};
+        sv.columns[2] = {"CD-ROM 2:", &cds, true, 2, 0, 0, UI::kIconCD};
+        sv.columns[3] = {"Shared Folder:", &folders, true, 1, 0, 0, UI::kIconFolder};
         sv.ram_mb = 24;
         sv.sound = true;
         sv.rotate180 = true;

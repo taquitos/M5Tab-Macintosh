@@ -70,7 +70,7 @@ bool Tab5SD_CanRetryMount()
 static sdmmc_card_t *mounted_card;
 static constexpr esp_vfs_fat_mount_config_t mount_options = {
     .format_if_mount_failed = false,
-    .max_files = 5,
+    .max_files = 8,
 };
 
 sdmmc_card_t *Tab5SD_Card()

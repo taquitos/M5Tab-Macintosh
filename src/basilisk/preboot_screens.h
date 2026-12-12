@@ -41,9 +41,11 @@ int ListClampFirst(const ListGeometry &list, int first, int count);
 
 /* ---- Settings ---------------------------------------------------------- */
 
+constexpr int kMediaColumnCount = 4;
+
 enum SettingsControl {
     kNoControl = -1,
-    kDiskList, kCDList, kFolderList,
+    kDiskList, kCDList, kCD2List, kFolderList,
     kRamFirst, kRamLast = kRamFirst + 3,   /* one radio per kBootRamChoicesMB entry */
     kSoundBox, kBootCDBox, kRotateBox,
     kWiFiButton, kUsbButton, kStartButton, kSDCardButton,
@@ -62,7 +64,7 @@ struct MediaColumn {
 
 struct SettingsView {
     const char *clock;
-    MediaColumn columns[3];
+    MediaColumn columns[kMediaColumnCount];
     int ram_mb;
     bool sound, boot_from_cd, rotate180;
     bool usb_available, usb_waits_for_update, card_available;
@@ -75,8 +77,8 @@ struct SettingsView {
 
 struct SettingsLayout {
     Rect window;
-    Rect column_label[3];
-    ListGeometry lists[3];
+    Rect column_label[kMediaColumnCount];
+    ListGeometry lists[kMediaColumnCount];
     Rect memory_box, options_box, network_box;
     Rect controls[kSettingsControlCount];   /* touch rectangles */
     Rect wifi_icon_area;

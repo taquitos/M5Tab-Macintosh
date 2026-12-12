@@ -36,7 +36,7 @@ static bool mountArduinoSpi()
      * pinned to a single source of truth. Arduino SD's default is
      * "/sd" anyway, but matching it explicitly keeps the macro honest. */
     if (!SD.begin(BOARD_SD_SPI_CS, SPI, kSdSpiHz,
-                  BOARD_SD_MOUNT_POINT, /*max_files=*/5,
+                  BOARD_SD_MOUNT_POINT, /*max_files=*/8,
                   /*format_if_empty=*/false)) {
         Serial.println("[SD] ERROR: initialization failed!");
         BoardSdFsType fs = BoardSD_ProbeFilesystem();

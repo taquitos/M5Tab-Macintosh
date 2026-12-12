@@ -107,6 +107,13 @@ const char* BootGUI_GetDiskPath(void);
 const char* BootGUI_GetCDROMPath(void);
 
 /*
+ *  Get the selected second CD-ROM path
+ *  Returns pointer to static buffer with path (e.g., "/EncartaDisc2.toast")
+ *  Returns empty string if no second CD-ROM selected
+ */
+const char* BootGUI_GetCDROM2Path(void);
+
+/*
  *  Get the selected shared-folder path for ExtFS.
  *
  *  The returned string is SD-root-relative (e.g. "/Shared"). Callers that

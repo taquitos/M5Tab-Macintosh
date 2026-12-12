@@ -305,6 +305,7 @@ static bool getTouchEvent(TouchEvent* evt)
 
 static char selected_disk_path[BOOT_GUI_MAX_PATH] = "";
 static char selected_cdrom_path[BOOT_GUI_MAX_PATH] = "";
+static char selected_cdrom2_path[BOOT_GUI_MAX_PATH] = "";
 static char selected_extfs_path[BOOT_GUI_MAX_PATH] = "";
 static int selected_ram_mb = kBootRamDefaultMB;
 static bool skip_gui = false;    // If true, skip boot GUI and go straight to emulator
@@ -344,6 +345,7 @@ static std::vector<std::string> extfs_folders;
 
 static int disk_selection_index = -1;
 static int cdrom_selection_index = 0;  // 0 = None
+static int cdrom2_selection_index = 0; // 0 = None
 static int extfs_selection_index = 0;  // 0 = None
 static int disk_scroll_offset = 0;
 static int cdrom_scroll_offset = 0;
@@ -436,6 +438,9 @@ static void loadSettings(void)
         } else if (key == "cdrom") {
             strncpy(selected_cdrom_path, value.c_str(), BOOT_GUI_MAX_PATH - 1);
             Serial.printf("[BOOT_GUI] Loaded cdrom: %s\n", selected_cdrom_path);
+        } else if (key == "cdrom2") {
+            strncpy(selected_cdrom2_path, value.c_str(), BOOT_GUI_MAX_PATH - 1);
+            Serial.printf("[BOOT_GUI] Loaded cdrom2: %s\n", selected_cdrom2_path);
         } else if (key == "extfs") {
             strncpy(selected_extfs_path, value.c_str(), BOOT_GUI_MAX_PATH - 1);
             Serial.printf("[BOOT_GUI] Loaded shared folder: %s\n", selected_extfs_path);
@@ -486,6 +491,7 @@ static bool saveSettings(void)
     text.reserve(1200);
     text += "disk="; text += selected_disk_path; text += '\n';
     text += "cdrom="; text += selected_cdrom_path; text += '\n';
+    text += "cdrom2="; text += selected_cdrom2_path; text += '\n';
     text += "extfs="; text += selected_extfs_path; text += '\n';
     text += "ramsize="; text += selected_ram_mb; text += '\n';
     text += "skip_gui="; text += skip_gui ? "yes\n" : "no\n";
@@ -636,12 +642,21 @@ static void scanCDROMFiles(void)
     
     Serial.printf("[BOOT_GUI] Found %d CD-ROM images\n", cdrom_files.size());
     
-    // Find index of currently selected CD-ROM (0 = None)
+    // Find indices of currently selected CD-ROMs (0 = None)
     cdrom_selection_index = 0;
+    cdrom2_selection_index = 0;
     if (strlen(selected_cdrom_path) > 0) {
         for (size_t i = 0; i < cdrom_files.size(); i++) {
             if (cdrom_files[i] == selected_cdrom_path) {
                 cdrom_selection_index = i + 1;  // +1 because 0 is "None"
+                break;
+            }
+        }
+    }
+    if (strlen(selected_cdrom2_path) > 0) {
+        for (size_t i = 0; i < cdrom_files.size(); i++) {
+            if (cdrom_files[i] == selected_cdrom2_path) {
+                cdrom2_selection_index = i + 1;  // +1 because 0 is "None"
                 break;
             }
         }
@@ -921,10 +936,12 @@ static void runC6FirmwareUpdateIfNeeded(void)
 
 static std::vector<std::string> *mediaList(int column)
 {
-    return column == 0 ? &disk_files : column == 1 ? &cdrom_files : &extfs_folders;
+    if (column == 0) return &disk_files;
+    if (column == 1 || column == 2) return &cdrom_files;
+    return &extfs_folders;
 }
 
-// Rows in a media list; CD-ROM and Shared Folder lead with "None".
+// Rows in a media list; CD-ROMs and Shared Folder lead with "None".
 static int mediaCount(int column)
 {
     return (int)mediaList(column)->size() + (column ? 1 : 0);
@@ -932,8 +949,10 @@ static int mediaCount(int column)
 
 static int mediaSelection(int column)
 {
-    return column == 0 ? disk_selection_index
-         : column == 1 ? cdrom_selection_index : extfs_selection_index;
+    if (column == 0) return disk_selection_index;
+    if (column == 1) return cdrom_selection_index;
+    if (column == 2) return cdrom2_selection_index;
+    return extfs_selection_index;
 }
 
 static void selectMedia(int column, int row)
@@ -945,12 +964,19 @@ static void selectMedia(int column, int row)
         Serial.printf("[BOOT_GUI] Selected disk [%d]: %s\n", row, selected_disk_path);
         return;
     }
-    char *path = column == 1 ? selected_cdrom_path : selected_extfs_path;
-    (column == 1 ? cdrom_selection_index : extfs_selection_index) = row;
+    char *path = column == 1 ? selected_cdrom_path
+               : column == 2 ? selected_cdrom2_path
+                             : selected_extfs_path;
+    int &sel = column == 1 ? cdrom_selection_index
+             : column == 2 ? cdrom2_selection_index
+                           : extfs_selection_index;
+    const char *label = column == 1 ? "CD-ROM 1"
+                      : column == 2 ? "CD-ROM 2"
+                                    : "shared folder";
+    sel = row;
     if (row == 0) path[0] = '\0';
     else snprintf(path, BOOT_GUI_MAX_PATH, "%s", (*mediaList(column))[row - 1].c_str());
-    Serial.printf("[BOOT_GUI] Selected %s: %s\n", column == 1 ? "CD-ROM" : "shared folder",
-                  row ? path : "None");
+    Serial.printf("[BOOT_GUI] Selected %s: %s\n", label, row ? path : "None");
 }
 
 #include "card_recovery_ui.inc"
@@ -966,7 +992,8 @@ static bool usableFile(const char *path, size_t minimum, size_t maximum = SIZE_M
 
 static bool bootMediaReady()
 {
-    return BootHasMedia(boot_from_cd, selected_disk_path, selected_cdrom_path, usableFile);
+    const char *boot_cd = selected_cdrom_path[0] ? selected_cdrom_path : selected_cdrom2_path;
+    return BootHasMedia(boot_from_cd, selected_disk_path, boot_cd, usableFile);
 }
 
 static bool startStarterDownload(bool system7)
@@ -1103,7 +1130,8 @@ static void runStarterScreen()
 
 /* Everything the settings screen shows; repaint only when it changes. */
 struct SettingsKey {
-    int selection[3], first[3], count[3], scroll[3];
+    int selection[Screens::kMediaColumnCount], first[Screens::kMediaColumnCount],
+        count[Screens::kMediaColumnCount], scroll[Screens::kMediaColumnCount];
     int ram, pressed, bars;
     bool sound, boot_cd, rotate, needs_setup, usb_waits_for_update;
     char clock[16], status[72], detail[72];
@@ -1130,8 +1158,8 @@ static void runSettingsScreen(void)
         const bool usb_available = UsbMsc_IsSupported();
         const Screens::SettingsLayout L =
             Screens::LayoutSettings(UI::Width(), UI::Height(), usb_available);
-        int first[3];
-        for (int c = 0; c < 3; ++c)
+        int first[Screens::kMediaColumnCount];
+        for (int c = 0; c < Screens::kMediaColumnCount; ++c)
             first[c] = Screens::ListReveal(L.lists[c], 0, mediaCount(c), mediaSelection(c));
 
         int pressed = Screens::kNoControl;   // control touched down on
@@ -1244,7 +1272,7 @@ static void runSettingsScreen(void)
                 repeat_at = millis() + 100;
             }
             // Serial RESCAN can change list lengths underneath us.
-            for (int c = 0; c < 3; ++c)
+            for (int c = 0; c < Screens::kMediaColumnCount; ++c)
                 first[c] = Screens::ListClampFirst(L.lists[c], first[c], mediaCount(c));
 
             if ((int32_t)(millis() - refresh_at) >= 0) {
@@ -1255,9 +1283,11 @@ static void runSettingsScreen(void)
             }
 
             Screens::SettingsView v = {};
-            static const char *const titles[3] = {"Hard Disk:", "CD-ROM:", "Shared Folder:"};
-            static const UI::Icon icons[3] = {UI::kIconHardDisk, UI::kIconCD, UI::kIconFolder};
-            for (int c = 0; c < 3; ++c)
+            static const char *const titles[Screens::kMediaColumnCount] = {
+                "Hard Disk:", "CD-ROM 1:", "CD-ROM 2:", "Shared Folder:"};
+            static const UI::Icon icons[Screens::kMediaColumnCount] = {
+                UI::kIconHardDisk, UI::kIconCD, UI::kIconCD, UI::kIconFolder};
+            for (int c = 0; c < Screens::kMediaColumnCount; ++c)
                 v.columns[c] = {titles[c], mediaList(c), c != 0, mediaSelection(c), first[c],
                                 scroll_column == c ? scroll_dir : 0, icons[c]};
             v.clock = clock;
@@ -1278,7 +1308,7 @@ static void runSettingsScreen(void)
 
             SettingsKey key;
             memset(&key, 0, sizeof(key));
-            for (int c = 0; c < 3; ++c) {
+            for (int c = 0; c < Screens::kMediaColumnCount; ++c) {
                 key.selection[c] = v.columns[c].selected;
                 key.first[c] = first[c];
                 key.count[c] = mediaCount(c);
@@ -1754,6 +1784,7 @@ struct BootSetting { const char *key; SettingType type; void *value; size_t capa
 static BootSetting control_settings[] = {
     {"disk", PathSetting, selected_disk_path, sizeof(selected_disk_path)},
     {"cdrom", PathSetting, selected_cdrom_path, sizeof(selected_cdrom_path)},
+    {"cdrom2", PathSetting, selected_cdrom2_path, sizeof(selected_cdrom2_path)},
     {"extfs", PathSetting, selected_extfs_path, sizeof(selected_extfs_path)},
     {"ramsize", RAMSetting, &selected_ram_mb, 0},
     {"skip_gui", BoolSetting, &skip_gui, 0},
@@ -1781,9 +1812,11 @@ static String controlHex(const char *value)
 static void controlSyncSelections(void)
 {
     disk_selection_index = BootSelectDisk(disk_files, selected_disk_path, sizeof(selected_disk_path));
-    cdrom_selection_index = extfs_selection_index = 0;
-    for (size_t i = 0; i < cdrom_files.size(); ++i)
+    cdrom_selection_index = cdrom2_selection_index = extfs_selection_index = 0;
+    for (size_t i = 0; i < cdrom_files.size(); ++i) {
         if (cdrom_files[i] == selected_cdrom_path) cdrom_selection_index = i + 1;
+        if (cdrom_files[i] == selected_cdrom2_path) cdrom2_selection_index = i + 1;
+    }
     for (size_t i = 0; i < extfs_folders.size(); ++i)
         if (extfs_folders[i] == selected_extfs_path) extfs_selection_index = i + 1;
 }
@@ -1794,7 +1827,8 @@ static bool controlPathValid(const char *key, const char *path)
     if (path[0] != '/' || strstr(path, "/../") || strstr(path, "/./") ||
         strstr(path, "//") || String(path).endsWith("/..") || String(path).endsWith("/.")) return false;
     if (!strcmp(key, "disk") && !(hasExtension(path, ".dsk") || hasExtension(path, ".img") || hasExtension(path, ".hfv"))) return false;
-    if (!strcmp(key, "cdrom") && !(hasExtension(path, ".iso") || hasExtension(path, ".cdr") || hasExtension(path, ".toast"))) return false;
+    if ((!strcmp(key, "cdrom") || !strcmp(key, "cdrom2")) &&
+        !(hasExtension(path, ".iso") || hasExtension(path, ".cdr") || hasExtension(path, ".toast"))) return false;
     File file = SD_FS.open(path, FILE_READ);
     if (!file) return false;
     bool valid = !strcmp(key, "extfs") ? file.isDirectory() : !file.isDirectory();
@@ -1815,7 +1849,7 @@ static bool controlHitRect(const char *name, UI::Rect *out)
             if (!strcmp(name, names[i])) { *out = layout.controls[i]; return true; }
     } else if (!strcmp(control_screen, "settings")) {
         static const char *const names[Screens::kSettingsControlCount] = {
-            "disk", "cdrom", "extfs", "ram4", "ram8", "ram12", "ram16",
+            "disk", "cdrom", "cdrom2", "extfs", "ram4", "ram8", "ram12", "ram16",
             "sound", "bootcd", "rotate", "wifi", "usb", "start", "sdcard"};
         if (!strcmp(name, "sdcard")) {
 #if defined(BOARD_M5STACK_TAB5)
@@ -2003,7 +2037,7 @@ static String controlExecute(char *command)
     }
     if (!strcmp(command, "RELOAD")) {
         if (!SD_FS.exists(SETTINGS_FILE)) return "ERR BOOT no_saved_settings";
-        selected_disk_path[0] = selected_cdrom_path[0] = selected_extfs_path[0] = 0;
+        selected_disk_path[0] = selected_cdrom_path[0] = selected_cdrom2_path[0] = selected_extfs_path[0] = 0;
         wifi_ssid[0] = wifi_password[0] = 0;
         selected_ram_mb = kBootRamDefaultMB; rotation_degrees = 180;
         skip_gui = wifi_auto_connect = boot_from_cd = false; audio_enabled = true;
@@ -2016,8 +2050,9 @@ static String controlExecute(char *command)
     if (!strcmp(command, "START")) {
         if (!bootMediaReady() || (!boot_from_cd && !controlPathValid("disk", selected_disk_path)) ||
             !controlPathValid("cdrom", selected_cdrom_path) ||
+            !controlPathValid("cdrom2", selected_cdrom2_path) ||
             !controlPathValid("extfs", selected_extfs_path) ||
-            (boot_from_cd && !selected_cdrom_path[0])) return "ERR BOOT invalid_boot_media";
+            (boot_from_cd && !selected_cdrom_path[0] && !selected_cdrom2_path[0])) return "ERR BOOT invalid_boot_media";
         if (!saveSettings()) return "ERR BOOT save_failed";
         control_boot_requested = true;
         return "OK BOOT START";
@@ -2343,6 +2378,11 @@ const char* BootGUI_GetDiskPath(void)
 const char* BootGUI_GetCDROMPath(void)
 {
     return selected_cdrom_path;
+}
+
+const char* BootGUI_GetCDROM2Path(void)
+{
+    return selected_cdrom2_path;
 }
 
 const char* BootGUI_GetExtFSPath(void)
