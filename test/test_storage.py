@@ -30,6 +30,9 @@ class StorageTests(unittest.TestCase):
         subprocess.run([*flags, "-DDISK_IMAGE_HOST_TEST", "test/test_fat_extent_map.cpp",
                         "-o", str(cls.work / "fat_extent")],
                        cwd=ROOT, check=True)
+        subprocess.run([*flags, "-DDISK_IMAGE_HOST_TEST", "test/test_block_cache.cpp",
+                        "-o", str(cls.work / "block_cache")],
+                       cwd=ROOT, check=True)
 
     def test_usb_mode_exit_and_failed_start(self):
         includes = self.work / "usb-includes"
@@ -90,6 +93,10 @@ class StorageTests(unittest.TestCase):
 
     def test_fat32_lba_extent_mapping(self):
         proc = subprocess.run([self.work / "fat_extent"], capture_output=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr.decode())
+
+    def test_psram_block_cache_and_coherence(self):
+        proc = subprocess.run([self.work / "block_cache"], capture_output=True)
         self.assertEqual(proc.returncode, 0, proc.stderr.decode())
 
     def test_benchmark_detects_a_corrupt_readback_and_never_overwrites(self):
