@@ -101,13 +101,32 @@ The Tab5 uses four-bit SD access when the card supports it. In a System 7.5.3 te
 
 ## Build from source
 
-Use PlatformIO Core 6.1.19 or later and Python 3.10–3.13. The example builds the standard pre-v3 Tab5 firmware from the stable tag. The source-only build runs the 68k interpreter. The release binaries also include translated ROM and system code. [Board build environments and translation tools](USER_GUIDE.md#build-environments)
+Use PlatformIO Core 6.1.19 or later and Python 3.10–3.13. The example builds the standard pre-v3 Tab5 firmware from this repository (for ESP32-P4 rev v3.1+, use `-e esp32p4_pioarduino_rev3`). The source-only build runs the 68k interpreter; the release binaries also include translated ROM and system code. [Board build environments and translation tools](USER_GUIDE.md#build-environments)
 
 ```sh
-git clone --branch v5.5 https://github.com/amcchord/M5Tab-Macintosh.git
+git clone https://github.com/taquitos/M5Tab-Macintosh.git
 cd M5Tab-Macintosh
 pio run -e esp32p4_pioarduino
+
+# Flash app partition only (preserves NVS settings and Mac clock at 0x9000)
+python3 -m esptool --chip esp32p4 --port PORT --baud 921600 \
+  write-flash 0x10000 .pio/build/esp32p4_pioarduino/firmware.bin
+
+# Run host unit tests
+python3 -m unittest discover -s test -p 'test_*.py'
 ```
+
+## Fork enhancements (over upstream v5.5)
+
+This fork extends upstream v5.5 with reliability, compatibility, and performance improvements tested on Mac OS 8.1 (M5Stack Tab5):
+
+- **16 MB guest RAM & SDMMC DMA stability:** Reserves ≥192 KB of internal SRAM headroom (spilling `cpufunctbl`/`mem_banks` to PSRAM and preallocating the aligned SDMMC DMA transfer buffer) so 16 MB guest RAM runs reliably alongside SDMMC, USB, and Wi-Fi.
+- **Storage & dual CD-ROM (`cdrom2`):** Precomputed FAT32 LBA extent map, 4 MB PSRAM 16 KB set-associative block/read-ahead cache, deferred HFS boot tolerance for `drAtrb == 0x0800` after unclean shutdowns, and dual CD-ROM mounting (`cdrom` + `cdrom2`).
+- **Native 80-bit (`fp80`) 68040 FPU:** Full 64-bit significand precision (fixing Mac OS 8.1 Platinum scrollbar thumbs, `FINT`, and `FSCALE`) without software binary128 overhead or `riscv32` newlib `*l` recursion bugs.
+- **Guest RTC fix & `@B2 CLOCK`:** Fixes `M68K_EMUL_OP_CLKNOMEM` to read RTC write bytes from `D1[23..16]` (fixing the `12/15/34` clock corruption bug) and adds `@B2 CLOCK GET/SET` over serial for setting post-2019 dates.
+- **CPU, display & Time Manager speedups:** Accelerated `_BlockMove`/`_BlockMoveData` and swap-free `MOVE16`, short-circuited `AotHandleCpusha` + inline `Mac2HostAddr`, sparse/unchanged palette redraw skipping, `esp_timer`-driven Mac Extended Time Manager, and AOT profiling/codegen workflow helpers.
+- **USB 2.0 hub support on Tab5 USB-A:** Forces the DWC2 host root port to Full/Low-Speed-only (`HCFG.FSLSSUPP = 1`) to work around ESP-IDF's missing USB 2.0 TT split-transaction support (`IDFGH-16196`), allowing USB 2.0 hubs with keyboards and mice to enumerate reliably across hot-replugs.
+- **NAT router TCP reliability:** Fixes TCP handshake ordering, sequencing, half-close handling, and RX queue backpressure in `net_router.cpp` for classic MacTCP / Open Transport clients.
 
 ## Credits and license
 
