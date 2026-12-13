@@ -177,7 +177,13 @@ void SysInit(void)
 void Sys_init_block_cache(void)
 {
 #if !defined(DISK_IMAGE_HOST_TEST) && defined(ESP_PLATFORM)
-    if (s_block_cache.initFromFreePsram(3 * 1024 * 1024, 4 * 1024 * 1024)) {
+#if CPU_AOT_PROFILE
+    // Leave extra PSRAM headroom for per-page AOT profiling counters
+    const size_t cache_cap = 1 * 1024 * 1024;
+#else
+    const size_t cache_cap = 4 * 1024 * 1024;
+#endif
+    if (s_block_cache.initFromFreePsram(3 * 1024 * 1024, cache_cap)) {
         Serial.printf("[SYS] BlockCache: %u KB (%u sets x %u ways x %u KB), free PSRAM=%u KB\n",
                       (unsigned)(s_block_cache.capacityBytes() / 1024),
                       (unsigned)s_block_cache.numSets(),

@@ -1932,7 +1932,11 @@ void REGPARAM2 op_illg (uae_u32 opcode)
 	}
 
 	uaecptr pc = m68k_getpc ();
+#if !defined(AOT_SELFTEST) && !defined(AOT_HOST_TEST)
 	write_log ("Illegal instruction: %04x at %08x\n", opcode, pc);
+#else
+	(void)pc;
+#endif
 #if USE_JIT && JIT_DEBUG
 	compiler_dumpstate();
 #endif

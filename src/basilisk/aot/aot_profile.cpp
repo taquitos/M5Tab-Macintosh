@@ -20,6 +20,7 @@ uae_u32 aot_profile_ram_page_count = 0;
 static uae_u32 *profile_storage = NULL;
 static uae_u32 **ram_pages = NULL;
 static uae_u32 ram_page_count = 0;
+static bool ram_alloc_exhausted = false;
 
 static void *profile_alloc(size_t bytes)
 {
@@ -34,8 +35,13 @@ uae_u32 *AotProfileRamPage(uae_u32 page)
 {
 	if (page >= ram_page_count)
 		return NULL;
-	if (ram_pages[page] == NULL)
+	if (ram_pages[page] == NULL) {
+		if (ram_alloc_exhausted)
+			return NULL;
 		ram_pages[page] = (uae_u32 *)profile_alloc(AOT_PROFILE_PAGE_SLOTS * sizeof(uae_u32));
+		if (ram_pages[page] == NULL)
+			ram_alloc_exhausted = true;
+	}
 	return ram_pages[page];
 }
 
@@ -100,6 +106,7 @@ bool AotProfileStart(void)
 			memset(ram_pages[i], 0, AOT_PROFILE_PAGE_SLOTS * sizeof(uae_u32));
 	}
 	aot_profile_ram_page_count = pages;
+	ram_alloc_exhausted = false;
 	if (profile_storage == NULL || aot_profile_slots != slots) {
 		free(profile_storage);
 #ifdef ARDUINO

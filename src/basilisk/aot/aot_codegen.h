@@ -332,7 +332,7 @@ static ALWAYS_INLINE uae_u32 aot_disp_ea_020(const uae_u32 *r, uae_u32 base, uae
 #endif
 
 #define AOT_LOCALS \
-	unsigned int aot_c, aot_z, aot_n, aot_v, aot_x; \
+	unsigned int aot_c = 0, aot_z = 0, aot_n = 0, aot_v = 0, aot_x = 0; \
 	uae_u32 aot_icount = 0; \
 	uae_u32 aot_target
 
